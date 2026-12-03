@@ -17,6 +17,12 @@ class AppConfig {
     defaultValue: 'https://edifika-apigateway-6lbr.onrender.com/api/v1',
   );
 
+  /// Llave PÚBLICA de Culqi para tokenizar tarjetas (`pk_test_...`). No se guarda en el repo:
+  /// `flutter run --dart-define=CULQI_PUBLIC_KEY=pk_test_...`
+  /// Vacía = pasarela simulada (el backend debe correr con `PAYMENT_GATEWAY_PROVIDER=simulated`).
+  static const String culqiPublicKey = String.fromEnvironment('CULQI_PUBLIC_KEY');
+  static const String culqiTokensUrl = 'https://secure.culqi.com/v2/tokens';
+
   // El gateway desplegado puede tardar en "despertar" (plan gratuito).
   static const Duration connectTimeout = Duration(seconds: 30);
   static const Duration receiveTimeout = Duration(seconds: 90);

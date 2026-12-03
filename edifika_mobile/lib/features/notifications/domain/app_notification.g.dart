@@ -15,6 +15,8 @@ _AppNotification _$AppNotificationFromJson(Map<String, dynamic> json) =>
       read: _readRead(json, 'read') as bool? ?? false,
       createdAt: _readCreatedAt(json, 'createdAt') as String?,
       readAt: json['readAt'] as String?,
+      type: json['type'] as String?,
+      unitId: (json['unitId'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$AppNotificationToJson(_AppNotification instance) =>
@@ -26,4 +28,6 @@ Map<String, dynamic> _$AppNotificationToJson(_AppNotification instance) =>
       'read': instance.read,
       'createdAt': instance.createdAt,
       'readAt': instance.readAt,
+      'type': instance.type,
+      'unitId': instance.unitId,
     };

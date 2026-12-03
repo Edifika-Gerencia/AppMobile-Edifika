@@ -11,6 +11,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../../auth/presentation/residence_gate.dart';
 import '../domain/payment_models.dart';
 import 'account_cubits.dart';
+import 'deposit_account_note.dart';
 
 /// Mockup 04 · Mis pagos.
 class PaymentsScreen extends StatelessWidget {
@@ -34,7 +35,7 @@ class PaymentsScreen extends StatelessWidget {
                   builder: (context, state) => switch (state.status) {
                     LoadStatus.loading => const LoadingView(),
                     LoadStatus.failure => ErrorView(message: state.error ?? '', onRetry: reload),
-                    LoadStatus.ready => _PaymentsContent(state: state),
+                    LoadStatus.ready => _PaymentsContent(state: state, buildingId: residence.building.id, buildingName: residence.building.name),
                   },
                 ),
               );
@@ -47,9 +48,11 @@ class PaymentsScreen extends StatelessWidget {
 }
 
 class _PaymentsContent extends StatelessWidget {
-  const _PaymentsContent({required this.state});
+  const _PaymentsContent({required this.state, required this.buildingId, required this.buildingName});
 
   final PaymentsState state;
+  final int buildingId;
+  final String buildingName;
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +65,8 @@ class _PaymentsContent extends StatelessWidget {
           'Tu historial personal, siempre a mano. Consulta tus pagos registrados.',
           style: textTheme.bodyLarge?.copyWith(color: AppColors.onSurfaceVariant),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        DepositAccountNote(buildingId: buildingId, buildingName: buildingName),
         const SizedBox(height: AppSpacing.lg),
         if (last != null)
           AppCard(
@@ -153,6 +158,19 @@ class _PaymentCard extends StatelessWidget {
               Text(paymentMethodLabel(payment.paymentMethod), style: textTheme.bodySmall),
             ],
           ),
+          if (payment.isCard && payment.cardLastFour != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text('${payment.cardBrand ?? 'Tarjeta'} ****${payment.cardLastFour}', style: textTheme.bodySmall),
+          ],
+          if (payment.isCard && payment.operationId != null)
+            Text('Operación Culqi: ${payment.operationId}', style: textTheme.bodySmall),
+          if (payment.depositBankName != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Depositado en: ${payment.depositBankName} · ${payment.depositAccountMasked ?? ''} · ${payment.depositAccountHolder ?? ''}',
+              style: textTheme.bodySmall,
+            ),
+          ],
           if (payment.receiptNumber != null) ...[
             const Divider(height: AppSpacing.xxl),
             Row(

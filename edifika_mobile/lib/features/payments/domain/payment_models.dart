@@ -13,6 +13,7 @@ class Debt {
     required this.amount,
     required this.dueDate,
     required this.status,
+    this.buildingId = 0,
     this.total = 0,
     this.paidAmount = 0,
     this.period = '',
@@ -24,6 +25,7 @@ class Debt {
   factory Debt.fromJson(Map<String, dynamic> json) => Debt(
         id: (json['id'] as num).toInt(),
         unitId: (json['unitId'] as num?)?.toInt() ?? 0,
+        buildingId: (json['buildingId'] as num?)?.toInt() ?? 0,
         description: json['description'] as String? ?? '',
         amount: _num(json['balance'] ?? json['amount']),
         total: _num(json['amount']),
@@ -37,6 +39,7 @@ class Debt {
 
   final int id;
   final int unitId;
+  final int buildingId;
   final String description;
   final double amount;
   final double total;
@@ -82,6 +85,12 @@ class Payment {
     this.paymentMethod = '',
     this.receiptNumber,
     this.currency = 'PEN',
+    this.operationId,
+    this.cardLastFour,
+    this.cardBrand,
+    this.depositBankName,
+    this.depositAccountHolder,
+    this.depositAccountMasked,
   });
 
   factory Payment.fromJson(Map<String, dynamic> json) => Payment(
@@ -92,9 +101,29 @@ class Payment {
         status: json['status'] as String? ?? '',
         paymentMethod: json['method'] as String? ?? '',
         receiptNumber: json['receiptNumber'] as String?,
+        operationId: json['reference'] as String?,
+        cardLastFour: json['cardLastFour'] as String?,
+        cardBrand: json['cardBrand'] as String?,
+        depositBankName: json['depositBankName'] as String?,
+        depositAccountHolder: json['depositAccountHolder'] as String?,
+        depositAccountMasked: json['depositAccountMasked'] as String?,
       );
 
   final int id;
+
+  /// N.º de operación (en pagos con tarjeta, el id del cargo en Culqi).
+  final String? operationId;
+
+  /// Solo pagos con tarjeta (Culqi).
+  final String? cardLastFour;
+  final String? cardBrand;
+
+  /// Cuenta referencial del edificio donde "se depositó" (solo pagos en línea).
+  final String? depositBankName;
+  final String? depositAccountHolder;
+  final String? depositAccountMasked;
+
+  bool get isCard => paymentMethod.toUpperCase() == 'CULQI';
 
   /// Cobro (`feeId`) al que se aplicó.
   final int debtId;
@@ -186,7 +215,94 @@ class MyDebtSummary {
   final String? nextDueDate;
 }
 
+/// Cuenta bancaria REFERENCIAL (demo) del edificio: `GET /payments/deposit-accounts/buildings/{id}`.
+class DepositAccount {
+  const DepositAccount({required this.bankName, required this.accountHolder, required this.accountNumberMasked});
+
+  factory DepositAccount.fromJson(Map<String, dynamic> json) => DepositAccount(
+        bankName: json['bankName'] as String? ?? '',
+        accountHolder: json['accountHolder'] as String? ?? '',
+        accountNumberMasked: json['accountNumberMasked'] as String? ?? '',
+      );
+
+  final String bankName;
+  final String accountHolder;
+
+  /// ****1234
+  final String accountNumberMasked;
+
+  String get summary => '$bankName · $accountNumberMasked · $accountHolder';
+
+  /// Cuenta de ejemplo (inventada) para cuando el edificio aún no tiene una configurada o el
+  /// servidor no la devuelve: así la app siempre indica a qué cuenta se deposita.
+  factory DepositAccount.demo(int buildingId, {String? buildingName}) {
+    final id = buildingId < 0 ? 0 : buildingId;
+    final name = (buildingName ?? '').trim();
+    return DepositAccount(
+      bankName: 'Banco Demo',
+      accountHolder: name.isNotEmpty
+          ? 'Junta de Propietarios $name'
+          : id > 0
+              ? 'Junta de Propietarios Edificio $id'
+              : 'Junta de Propietarios',
+      accountNumberMasked: '****${(4000 + id % 1000).toString()}',
+    );
+  }
+}
+
+/// Resultado de `POST /payments/online` (pago con tarjeta vía Culqi).
+class OnlinePayment {
+  const OnlinePayment({
+    required this.id,
+    required this.status,
+    required this.amount,
+    this.declineMessage,
+    this.receiptNumber,
+    this.providerTransactionId,
+    this.cardLastFour,
+    this.cardBrand,
+    this.depositAccount,
+    this.paymentDate,
+    this.replayed = false,
+  });
+
+  factory OnlinePayment.fromJson(Map<String, dynamic> json) {
+    final deposit = json['depositAccount'];
+    return OnlinePayment(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      status: json['status'] as String? ?? '',
+      amount: _num(json['amount']),
+      declineMessage: json['declineMessage'] as String?,
+      receiptNumber: json['receiptNumber'] as String?,
+      providerTransactionId: json['providerTransactionId'] as String?,
+      cardLastFour: json['cardLastFour'] as String?,
+      cardBrand: json['cardBrand'] as String?,
+      depositAccount: deposit is Map<String, dynamic> ? DepositAccount.fromJson(deposit) : null,
+      paymentDate: json['paymentDate'] as String?,
+      replayed: json['replayed'] as bool? ?? false,
+    );
+  }
+
+  final int id;
+
+  /// APPROVED, REJECTED, PENDING_VERIFICATION o PROCESSING.
+  final String status;
+  final double amount;
+  final String? declineMessage;
+  final String? receiptNumber;
+  final String? providerTransactionId;
+  final String? cardLastFour;
+  final String? cardBrand;
+  final DepositAccount? depositAccount;
+  final String? paymentDate;
+  final bool replayed;
+
+  bool get isApproved => status == 'APPROVED';
+  bool get isRejected => status == 'REJECTED';
+}
+
 String paymentMethodLabel(String method) => switch (method.toUpperCase()) {
+      'CULQI' => 'Tarjeta (Culqi)',
       'YAPE_PLIN' => 'Yape / Plin',
       'TRANSFER' => 'Transferencia bancaria',
       'DEPOSIT' => 'Depósito',
@@ -195,3 +311,51 @@ String paymentMethodLabel(String method) => switch (method.toUpperCase()) {
       '' => 'Método no indicado',
       _ => method,
     };
+
+/// `GET /payments/debt-status/units/{unitId}`: cuotas vencidas con saldo (incluye cobros de reservas).
+class DebtStatus {
+  const DebtStatus({required this.hasDebt, required this.overdueAmount, required this.overdueFeesCount});
+
+  factory DebtStatus.fromJson(Map<String, dynamic> json) => DebtStatus(
+        hasDebt: json['hasDebt'] as bool? ?? false,
+        overdueAmount: _num(json['overdueAmount']),
+        overdueFeesCount: (json['overdueFeesCount'] as num?)?.toInt() ?? 0,
+      );
+
+  final bool hasDebt;
+  final double overdueAmount;
+  final int overdueFeesCount;
+}
+
+/// Motivo vigente de la deuda de un departamento (`/payments/debt-reasons/units/{unitId}`).
+class DebtReason {
+  const DebtReason({required this.category, this.comment, required this.source, this.updatedAt});
+
+  factory DebtReason.fromJson(Map<String, dynamic> json) => DebtReason(
+        category: json['category'] as String? ?? 'OTRO',
+        comment: json['comment'] as String?,
+        source: json['source'] as String? ?? 'RESIDENT',
+        updatedAt: json['updatedAt'] as String?,
+      );
+
+  final String category;
+  final String? comment;
+
+  /// ADMIN | RESIDENT: quién lo registró.
+  final String source;
+  final String? updatedAt;
+
+  bool get byResident => source == 'RESIDENT';
+
+  /// Categorías del backend con su texto para el residente.
+  static const categories = {
+    'FALTA_DE_LIQUIDEZ': 'Falta de liquidez',
+    'DESACUERDO_CON_EL_COBRO': 'Desacuerdo con el cobro',
+    'OLVIDO': 'Olvido',
+    'VIAJE_O_AUSENCIA': 'Viaje o ausencia',
+    'PROBLEMA_CON_EL_PAGO': 'Problema con el pago',
+    'OTRO': 'Otro',
+  };
+
+  String get label => categories[category] ?? category;
+}

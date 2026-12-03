@@ -10,6 +10,7 @@ import '../../../core/widgets/screen_scaffold.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../auth/presentation/residence_gate.dart';
 import '../domain/reservation_models.dart';
+import '../../payments/presentation/debt_banner.dart';
 import 'new_reservation_cubit.dart';
 import 'reservation_routes_args.dart';
 
@@ -32,19 +33,28 @@ class NewReservationScreen extends StatelessWidget {
           if (args.initialAreaId != null) cubit.selectArea(args.initialAreaId);
           return cubit;
         },
-        child: BlocListener<NewReservationCubit, NewReservationState>(
-          listenWhen: (a, b) => a.created == null && b.created != null,
-          // `replace` conserva la pila de la pestaña: al cerrar la confirmación
-          // se vuelve a la lista de reservas.
-          listener: (context, state) => context.replace(
-            '/reservations/detail',
-            extra: ReservationDetailArgs(
-              block: state.created!,
-              areaName: state.area?.name ?? 'Área común',
-              area: state.area,
-              justCreated: true,
+        child: MultiBlocListener(
+          listeners: [
+            BlocListener<NewReservationCubit, NewReservationState>(
+              listenWhen: (a, b) => a.created == null && b.created != null,
+              // `replace` conserva la pila de la pestaña: al cerrar la confirmación
+              // se vuelve a la lista de reservas.
+              listener: (context, state) => context.replace(
+                '/reservations/detail',
+                extra: ReservationDetailArgs(
+                  block: state.created!,
+                  areaName: state.area?.name ?? 'Área común',
+                  area: state.area,
+                  justCreated: true,
+                ),
+              ),
             ),
-          ),
+            // 409 DEBT_PENDING al confirmar: banner de deuda; la reserva no se crea y se queda aquí.
+            BlocListener<NewReservationCubit, NewReservationState>(
+              listenWhen: (a, b) => b.debtBlocks > a.debtBlocks,
+              listener: (context, state) => showDebtPendingBanner(context, state.debtAmount),
+            ),
+          ],
           child: ScreenScaffold(
             title: 'Nueva reserva',
             location: residence.location,
