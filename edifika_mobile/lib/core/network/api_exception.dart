@@ -5,11 +5,17 @@ enum ApiErrorKind { network, timeout, unauthorized, notFound, conflict, badReque
 /// Error de API normalizado para las capas superiores (los cubits nunca ven
 /// un [DioException]).
 class ApiException implements Exception {
-  const ApiException(this.kind, this.message, {this.statusCode});
+  const ApiException(this.kind, this.message, {this.statusCode, this.data});
 
   final ApiErrorKind kind;
   final String message;
   final int? statusCode;
+
+  /// Cuerpo JSON de la respuesta de error, si lo hubo (p. ej. `{code, overdueAmount}`).
+  final Map<String, dynamic>? data;
+
+  /// Código de negocio que envía el backend (p. ej. `DEBT_PENDING`).
+  String? get code => data?['code'] as String?;
 
   factory ApiException.fromDio(DioException error) {
     switch (error.type) {
@@ -22,7 +28,9 @@ class ApiException implements Exception {
       case DioExceptionType.badResponse:
         final status = error.response?.statusCode ?? 0;
         final message = _serverMessage(error.response?.data) ?? _defaultMessage(status);
-        return ApiException(_kindFor(status), message, statusCode: status);
+        final body = error.response?.data;
+        return ApiException(_kindFor(status), message,
+            statusCode: status, data: body is Map<String, dynamic> ? body : null);
       default:
         return const ApiException(ApiErrorKind.unknown, 'Ocurrió un error inesperado.');
     }

@@ -35,6 +35,15 @@ class ApiEndpoints {
   /// Resumen de deuda del residente (pendiente, vencido, pagado, próximo vencimiento).
   static const String mySummary = '$payments/summary/me';
 
+  /// Cuenta de depósito referencial (demo) del edificio: el residente la ve enmascarada.
+  /// Pago con tarjeta (Culqi): requiere header `Idempotency-Key`.
+  static const String onlinePayments = '$payments/online';
+
+  /// Deuda vigente de la unidad (misma regla que bloquea reservas).
+  static String debtStatus(int unitId) => '$payments/debt-status/units/$unitId';
+
+  static String depositAccount(int buildingId) => '$payments/deposit-accounts/buildings/$buildingId';
+
   /// Gastos del edificio (lectura para el propietario).
   static const String expenses = '$payments/expenses';
 
@@ -50,4 +59,7 @@ class ApiEndpoints {
   static const String notifications = '/notifications';
   static String userNotifications(int userId) => '$notifications/user/$userId';
   static String notificationRead(int id) => '$notifications/$id/read';
+  static const String myNotifications = '$notifications/me';
+  static String notificationById(int id) => '$notifications/$id';
+  static String debtReason(int unitId) => '$payments/debt-reasons/units/$unitId';
 }

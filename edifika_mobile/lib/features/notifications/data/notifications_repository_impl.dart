@@ -27,4 +27,26 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
         _changes?.notify();
         return AppNotification.fromJson(response.data!);
       });
+
+  @override
+  Future<AppNotification> markMineAsRead(int notificationId) => guardApiCall(() async {
+        final response = await _dio.put<Map<String, dynamic>>(ApiEndpoints.notificationRead(notificationId));
+        _changes?.notify();
+        return AppNotification.fromJson(response.data!);
+      });
+
+  @override
+  Future<List<AppNotification>> getMine({String? since}) => guardApiCall(() async {
+        final response = await _dio.get<Object>(
+          ApiEndpoints.myNotifications,
+          queryParameters: {'since': ?since},
+        );
+        return parseList(response.data, AppNotification.fromJson);
+      });
+
+  @override
+  Future<AppNotification> getById(int notificationId) => guardApiCall(() async {
+        final response = await _dio.get<Map<String, dynamic>>(ApiEndpoints.notificationById(notificationId));
+        return AppNotification.fromJson(response.data!);
+      });
 }

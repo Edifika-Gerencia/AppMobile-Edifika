@@ -11,6 +11,8 @@ import '../features/auth/data/auth_repository_impl.dart';
 import '../features/auth/domain/auth_repository.dart';
 import '../features/forum/data/forum_repository_impl.dart';
 import '../features/forum/domain/forum_repository.dart';
+import '../features/notifications/application/device_notifications.dart';
+import '../features/notifications/application/notification_cursor_store.dart';
 import '../features/notifications/data/notifications_repository_impl.dart';
 import '../features/notifications/domain/notifications_repository.dart';
 import '../features/expenses/data/expenses_repository_impl.dart';
@@ -40,10 +42,19 @@ class AppDependencies {
     required this.announcements,
     required this.profile,
     required this.expenses,
+    required this.deviceNotifications,
+    required this.notificationCursor,
   });
 
   /// `httpAdapter` solo se usa en pruebas (respuestas HTTP simuladas).
-  factory AppDependencies.create({SessionStorage? session, HttpClientAdapter? httpAdapter}) {
+  /// `deviceNotifications` / `notificationCursor`: en `main()` las de Android (sistema +
+  /// SharedPreferences); por defecto no hacen nada / guardan en memoria (pruebas).
+  factory AppDependencies.create({
+    SessionStorage? session,
+    HttpClientAdapter? httpAdapter,
+    DeviceNotifications deviceNotifications = const NoDeviceNotifications(),
+    NotificationCursorStore? notificationCursor,
+  }) {
     final storage = session ?? SecureSessionStorage();
     final expired = StreamController<void>.broadcast();
     final Dio dio = createApiClient(session: storage, onUnauthorized: () => expired.add(null));
@@ -63,6 +74,8 @@ class AppDependencies {
       announcements: AnnouncementsRepositoryImpl(dio, changes),
       profile: ProfileRepositoryImpl(dio),
       expenses: ExpensesRepositoryImpl(dio),
+      deviceNotifications: deviceNotifications,
+      notificationCursor: notificationCursor ?? MemoryNotificationCursorStore(),
     );
   }
 
@@ -85,4 +98,8 @@ class AppDependencies {
 
   /// Gastos del edificio y resumen de la cuota del residente.
   final ExpensesRepository expenses;
+
+  /// Notificaciones del sistema (Android) y marca compartida del último aviso mostrado.
+  final DeviceNotifications deviceNotifications;
+  final NotificationCursorStore notificationCursor;
 }

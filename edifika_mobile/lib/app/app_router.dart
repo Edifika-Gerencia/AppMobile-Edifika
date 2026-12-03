@@ -12,7 +12,9 @@ import '../features/forum/presentation/community_screen.dart';
 import '../features/forum/presentation/new_post_screen.dart';
 import '../features/forum/presentation/post_detail_screen.dart';
 import '../features/home/presentation/home_screen.dart';
+import '../features/notifications/presentation/notification_detail_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
+import '../features/payments/presentation/card_payment_screen.dart';
 import '../features/payments/presentation/debts_screen.dart';
 import '../features/payments/presentation/pay_debt_screen.dart';
 import '../features/payments/presentation/payments_screen.dart';
@@ -49,7 +51,19 @@ GoRouter createRouter(SessionCubit session) {
             GoRoute(
               path: '/home',
               builder: (context, state) => const HomeScreen(),
-              routes: [GoRoute(path: 'notifications', builder: (context, state) => const NotificationsScreen())],
+              routes: [
+                GoRoute(
+                  path: 'notifications',
+                  builder: (context, state) => const NotificationsScreen(),
+                  routes: [
+                    GoRoute(
+                      path: ':id',
+                      redirect: (context, state) => int.tryParse(state.pathParameters['id'] ?? '') == null ? '/home/notifications' : null,
+                      builder: (context, state) => NotificationDetailScreen(notificationId: int.parse(state.pathParameters['id']!)),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ]),
           StatefulShellBranch(routes: [
@@ -62,6 +76,11 @@ GoRouter createRouter(SessionCubit session) {
                   path: 'pay',
                   redirect: (context, state) => state.extra is PayDebtArgs ? null : '/account',
                   builder: (context, state) => PayDebtScreen(args: state.extra! as PayDebtArgs),
+                ),
+                GoRoute(
+                  path: 'pay-card',
+                  redirect: (context, state) => state.extra is CardPaymentArgs ? null : '/account',
+                  builder: (context, state) => CardPaymentScreen(args: state.extra! as CardPaymentArgs),
                 ),
               ],
             ),

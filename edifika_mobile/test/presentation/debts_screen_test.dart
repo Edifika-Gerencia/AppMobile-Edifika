@@ -66,6 +66,40 @@ void main() {
     expect(find.text('La fecha de vencimiento ya pasó.'), findsOneWidget);
   });
 
+  testWidgets('con deuda: el residente registra su motivo desde Mis deudas', (tester) async {
+    tester.view.physicalSize = const Size(1080, 7000);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final payments = MockPaymentsRepository();
+    when(() => payments.getDebtsByUnit(2)).thenAnswer((_) async => [debt(id: 2, amount: 60, due: '2020-01-31')]);
+    when(() => payments.getMyNotices()).thenAnswer((_) async => []);
+    when(() => payments.getDebtReason(2)).thenAnswer((_) async => null);
+    when(() => payments.saveDebtReason(2, category: 'OTRO', comment: 'Me cobraron doble'))
+        .thenAnswer((_) async => const DebtReason(category: 'OTRO', comment: 'Me cobraron doble', source: 'RESIDENT'));
+
+    await pumpDebts(tester, payments);
+    await tester.scrollUntilVisible(find.text('Registrar motivo'), 200);
+    await tester.tap(find.text('Registrar motivo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reason-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Otro').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Guardar'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Si eliges «Otro», explica el motivo.'), findsOneWidget, reason: 'OTRO exige comentario');
+
+    await tester.enterText(find.byKey(const ValueKey('reason-comment')), 'Me cobraron doble');
+    await tester.ensureVisible(find.text('Guardar'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    verify(() => payments.saveDebtReason(2, category: 'OTRO', comment: 'Me cobraron doble')).called(1);
+    expect(find.text('Actualizar motivo'), findsOneWidget);
+    expect(find.text('Me cobraron doble'), findsOneWidget);
+  });
+
   testWidgets('estado vacío cuando no hay deudas pendientes', (tester) async {
     final payments = MockPaymentsRepository();
     when(() => payments.getDebtsByUnit(2)).thenAnswer((_) async => [debt(status: 'PAID')]);

@@ -13,6 +13,7 @@ import '../../../core/widgets/screen_scaffold.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../auth/domain/authenticated_user.dart';
 import '../../auth/presentation/residence_gate.dart';
+import '../../notifications/application/notifications_poller.dart';
 import '../../profile/presentation/account_sheet.dart';
 import '../../reservations/presentation/reservation_labels.dart';
 import '../../reservations/presentation/reservation_routes_args.dart';
@@ -65,7 +66,7 @@ class _HomeView extends StatelessWidget {
                     children: [
                       const EdifikaLogo(),
                       const Spacer(),
-                      _NotificationsBell(count: state.unreadNotifications),
+                      _UnreadCount(fallback: state.unreadNotifications, builder: (count) => _NotificationsBell(count: count)),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -185,11 +186,12 @@ class _HomeView extends StatelessWidget {
             const Icon(Icons.notifications_none, color: AppColors.primary),
             const SizedBox(width: AppSpacing.md),
             Expanded(
-              child: Text(
-                state.unreadNotifications == 1
-                    ? '1 notificación no leída'
-                    : '${state.unreadNotifications} notificaciones no leídas',
-                style: textTheme.labelMedium,
+              child: _UnreadCount(
+                fallback: state.unreadNotifications,
+                builder: (count) => Text(
+                  count == 1 ? '1 notificación no leída' : '$count notificaciones no leídas',
+                  style: textTheme.labelMedium,
+                ),
               ),
             ),
             const Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
@@ -228,6 +230,22 @@ class _HomeView extends StatelessWidget {
         label: const Text('Explorar comunidades'),
       ),
     ];
+  }
+}
+
+/// No leídas en vivo (polling); mientras el polling no haya cargado, la cuenta de Inicio.
+class _UnreadCount extends StatelessWidget {
+  const _UnreadCount({required this.fallback, required this.builder});
+
+  final int fallback;
+  final Widget Function(int count) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int?>(
+      valueListenable: context.read<NotificationsPoller>().unread,
+      builder: (context, value, _) => builder(value ?? fallback),
+    );
   }
 }
 

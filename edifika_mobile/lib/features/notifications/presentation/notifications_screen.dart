@@ -76,9 +76,12 @@ class _NotificationsList extends StatelessWidget {
   }
 }
 
-/// La API no envía el tipo de notificación; se deduce del título para elegir
-/// ícono y acción (solo presentación).
+/// Los avisos de deuda (`type` o título antiguo) llevan al detalle, donde se registra el motivo.
+/// Para el resto el tipo se deduce del título para elegir ícono y acción (solo presentación).
 ({IconData icon, String? action, String? route}) _kindOf(AppNotification n) {
+  if (n.isDebtNotice) {
+    return (icon: Icons.account_balance_wallet_outlined, action: 'Ver detalle y registrar motivo', route: '/home/notifications/${n.id}');
+  }
   final text = '${n.title} ${n.content}'.toLowerCase();
   if (text.contains('reserva')) return (icon: Icons.event_available_outlined, action: 'Ver mis reservas', route: '/reservations');
   if (text.contains('pago')) return (icon: Icons.receipt_long_outlined, action: 'Ver mis pagos', route: '/account/payments');
@@ -102,7 +105,8 @@ class _NotificationCard extends StatelessWidget {
     final unread = !notification.read;
     return AppCard(
       tone: unread ? AppCardTone.highlighted : AppCardTone.plain,
-      onTap: unread ? onOpen : null,
+      // Aviso de deuda: abre el detalle (que lo marca leído). El resto, como antes.
+      onTap: notification.isDebtNotice ? () => context.go('/home/notifications/${notification.id}') : (unread ? onOpen : null),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -124,7 +128,7 @@ class _NotificationCard extends StatelessWidget {
             TextButton(
               style: TextButton.styleFrom(padding: EdgeInsets.zero),
               onPressed: () {
-                if (unread) onOpen();
+                if (unread && !notification.isDebtNotice) onOpen();
                 context.go(kind.route!);
               },
               child: Text('${kind.action} →'),

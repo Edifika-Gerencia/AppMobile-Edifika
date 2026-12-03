@@ -30,6 +30,11 @@ abstract class NewReservationState with _$NewReservationState {
     @Default(false) bool submitting,
     String? error,
     ReservationBlock? created,
+
+    /// Se incrementa cada vez que el backend rechaza la reserva por deuda (409 DEBT_PENDING):
+    /// la pantalla muestra el banner. [debtAmount] es el monto vencido informado.
+    @Default(0) int debtBlocks,
+    @Default(0) double debtAmount,
   }) = _NewReservationState;
 
   const NewReservationState._();
@@ -170,6 +175,15 @@ class NewReservationCubit extends Cubit<NewReservationState> {
       );
       emit(state.copyWith(submitting: false, created: ReservationBlock([created])));
     } on ApiException catch (error) {
+      if (error.statusCode == 409 && error.code == 'DEBT_PENDING') {
+        final amount = error.data?['overdueAmount'];
+        emit(state.copyWith(
+          submitting: false,
+          debtBlocks: state.debtBlocks + 1,
+          debtAmount: amount is num ? amount.toDouble() : double.tryParse('$amount') ?? 0,
+        ));
+        return;
+      }
       emit(state.copyWith(submitting: false, error: error.message));
       await loadAvailability();
     }

@@ -11,6 +11,8 @@ import '../../../core/widgets/feedback_views.dart';
 import '../../../core/widgets/screen_scaffold.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../auth/presentation/residence_gate.dart';
+import '../../payments/domain/payments_repository.dart';
+import '../../payments/presentation/debt_banner.dart';
 import '../../residential/domain/residence.dart';
 import '../domain/reservation_block.dart';
 import '../domain/reservation_models.dart';
@@ -41,10 +43,25 @@ class _ReservationsView extends StatelessWidget {
   final Residence residence;
 
   // La lista se recarga sola al crear o cancelar (DataChanges).
-  void _openNew(BuildContext context, ReservationsState state, {int? areaId}) => context.push<void>(
-        '/reservations/new',
-        extra: NewReservationArgs(areas: state.areas, initialAreaId: areaId),
-      );
+  /// Antes de abrir el formulario consulta la deuda vigente de la unidad: si hay cuotas vencidas
+  /// muestra el banner y no deja avanzar. Si la consulta falla se deja pasar: el backend vuelve a
+  /// validar al confirmar (409 / 503).
+  Future<void> _openNew(BuildContext context, ReservationsState state, {int? areaId}) async {
+    final unitId = residence.unit?.id;
+    if (unitId != null) {
+      try {
+        final debt = await context.read<PaymentsRepository>().getDebtStatus(unitId);
+        if (!context.mounted) return;
+        if (debt.hasDebt) {
+          showDebtPendingBanner(context, debt.overdueAmount);
+          return;
+        }
+      } catch (_) {
+        if (!context.mounted) return;
+      }
+    }
+    await context.push<void>('/reservations/new', extra: NewReservationArgs(areas: state.areas, initialAreaId: areaId));
+  }
 
   void _openDetail(BuildContext context, ReservationsState state, ReservationBlock block) => context.push<void>(
         '/reservations/detail',

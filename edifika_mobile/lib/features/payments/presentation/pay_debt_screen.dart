@@ -11,11 +11,13 @@ import '../../../core/widgets/feedback_views.dart';
 import '../../../core/widgets/screen_scaffold.dart';
 import '../domain/payment_models.dart';
 import '../domain/payments_repository.dart';
+import 'deposit_account_note.dart';
 
 class PayDebtArgs {
-  const PayDebtArgs({required this.debt});
+  const PayDebtArgs({required this.debt, this.buildingName});
 
   final Debt debt;
+  final String? buildingName;
 }
 
 /// Informar un pago (solo OWNER, desde "Mis deudas").
@@ -107,6 +109,8 @@ class _PayDebtScreenState extends State<PayDebtScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(_debt.description.isEmpty ? _debt.typeLabel : _debt.description, style: textTheme.bodyMedium),
+                const SizedBox(height: AppSpacing.xs),
                 Text('Saldo pendiente', style: textTheme.labelMedium),
                 const SizedBox(height: AppSpacing.sm),
                 Text(Formatters.money(_debt.amount), style: textTheme.displaySmall),
@@ -115,6 +119,8 @@ class _PayDebtScreenState extends State<PayDebtScreen> {
               ],
             ),
           ),
+          const SizedBox(height: AppSpacing.lg),
+          DepositAccountNote(buildingId: _debt.buildingId, buildingName: widget.args.buildingName),
           const SizedBox(height: AppSpacing.lg),
           Text(
             'Paga a la cuenta de tu edificio y registra aquí los datos de la operación. '
@@ -220,6 +226,8 @@ class _PayDebtScreenState extends State<PayDebtScreen> {
           textAlign: TextAlign.center,
           style: textTheme.bodyLarge?.copyWith(color: AppColors.onSurfaceVariant),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        DepositAccountNote(buildingId: _debt.buildingId, buildingName: widget.args.buildingName, prefix: 'Depositado en:'),
         const SizedBox(height: AppSpacing.xxl),
         FilledButton(onPressed: () => context.pop(true), child: const Text('Volver a mis deudas')),
       ],
